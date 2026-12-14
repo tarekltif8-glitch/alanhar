@@ -65,6 +65,7 @@ td{font-size:12px;vertical-align:top;text-align:right;padding:9px;border:1px sol
 tbody tr:nth-child(even){background:#fbfcfd}
 tbody tr:last-child td{border-bottom:0}
 .num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums;white-space:pre-wrap}
+.amount-cell{text-align:center!important}
 .inflow-cell{color:var(--green);font-weight:700}
 .outflow-cell{color:var(--red);font-weight:700}
 .hide-on-print{ }
@@ -221,11 +222,13 @@ tbody tr:last-child td{border-bottom:0}
 window.addEventListener('sheetjs-ready',()=>{
 (()=>{
  const $=id=>document.getElementById(id);
- const fileInput=$('fileInput'), report=$('report'), notice=$('notice');
+	 const fileInput=$('fileInput'), report=$('report'), notice=$('notice');
  $('uploadButton').disabled=false;$('uploadButton').textContent='رفع الملف';
  notice.textContent='ابدأ برفع ملف Excel. لن تُحفظ البيانات بعد إغلاق الصفحة أو مسحها.';
  let currentData=null;
+ const originalDocumentTitle=document.title;
  const txt=(v)=>v==null?'':String(v);
+ const pdfFileName=(data)=>[data.name,data.code].map(v=>txt(v).trim()).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,'_').replace(/_+/g,'_')||'كشف_حساب';
  const norm=(v)=>txt(v).trim().toLocaleLowerCase('ar');
  const esc=(s)=>txt(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function cellText(ws,r,c){
@@ -419,8 +422,8 @@ window.addEventListener('sheetjs-ready',()=>{
      row.forEach((value,i)=>{
        const td=document.createElement('td');td.textContent=(i===data.inIndex||i===data.outIndex)&&value.trim()?withCurrency(value):value;
        if(/صندوق الامانات|يضيف/.test(norm(data.headers[i])))td.classList.add('hide-on-print');
-       if(i===data.inIndex&&value.trim())td.classList.add('inflow-cell');
-       if(i===data.outIndex&&value.trim())td.classList.add('outflow-cell');
+       if(i===data.inIndex&&value.trim())td.classList.add('inflow-cell','amount-cell');
+       if(i===data.outIndex&&value.trim())td.classList.add('outflow-cell','amount-cell');
        if(i===0||i===2||i===data.inIndex||i===data.outIndex)td.classList.add('num');
        tr.appendChild(td);
      });body.appendChild(tr);
@@ -470,9 +473,10 @@ window.addEventListener('sheetjs-ready',()=>{
  document.querySelectorAll('input[name="currency"]').forEach(r=>r.addEventListener('change',()=>{if(currentData)render(currentData);}));
  ['fromDate','toDate','excludeCodes'].forEach(id=>$(id).addEventListener('input',()=>{if(currentData)render(currentData);}));
  $('resetFilters').addEventListener('click',()=>{ $('fromDate').value='';$('toDate').value='';$('excludeCodes').value='';if(currentData)render(currentData); });
- $('printButton').addEventListener('click',()=>{if(currentData&&document.querySelector('input[name="direction"]:checked')&&currencyInfo())window.print();});
+ $('printButton').addEventListener('click',()=>{if(currentData&&document.querySelector('input[name="direction"]:checked')&&currencyInfo()){document.title=pdfFileName(currentData);window.print();}});
+ window.addEventListener('afterprint',()=>{document.title=originalDocumentTitle;});
  $('clearButton').addEventListener('click',()=>{
-   fileInput.value='';currentData=null;report.classList.remove('visible');$('filtersPanel').hidden=true;$('fileName').textContent='لم يتم اختيار ملف';
+   document.title=originalDocumentTitle;fileInput.value='';currentData=null;report.classList.remove('visible');$('filtersPanel').hidden=true;$('fileName').textContent='لم يتم اختيار ملف';
    $('fromDate').value='';$('toDate').value='';$('excludeCodes').value='';
    document.querySelectorAll('input[name="direction"],input[name="currency"]').forEach(r=>r.checked=false);
    $('printButton').disabled=true;notice.className='notice';notice.textContent='تم مسح الملف والبيانات من الصفحة. ارفع ملفًا جديدًا للبدء.';
