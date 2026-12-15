@@ -392,10 +392,11 @@ window.addEventListener('sheetjs-ready',()=>{
  // ابدأ من الرصيد النهائي الموقّع وارجع من آخر حركة للأولى؛ أثر الدخول والخروج معكوس حسب الإعداد المطلوب.
  function runningBalances(data,rows,closingBalance){
    const balances=new Map();
+   // اعكس الإشارة المعروضة فقط؛ لا تغيّر مقدار الرصيد أو طريقة جمع الحركات.
    let running=numericValue(closingBalance);
    for(let i=rows.length-1;i>=0;i--){
      const row=rows[i];
-     balances.set(row,running);
+     balances.set(row,-running);
      const incoming=numericValue(data.inIndex>=0?row[data.inIndex]:'');
      const outgoing=numericValue(data.outIndex>=0?row[data.outIndex]:'');
      running=running-outgoing+incoming;
