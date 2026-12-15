@@ -65,6 +65,7 @@ td{font-size:12px;vertical-align:top;text-align:right;padding:9px;border:1px sol
 tbody tr:nth-child(even){background:#fbfcfd}
 tbody tr:last-child td{border-bottom:0}
 .num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums;white-space:pre-wrap}
+.balance-after-cell{text-align:center!important;font-weight:700;white-space:nowrap;color:#18232d!important}
 .amount-cell{text-align:center!important}
 .inflow-cell{color:var(--green);font-weight:700}
 .outflow-cell{color:var(--red);font-weight:700}
@@ -388,6 +389,19 @@ window.addEventListener('sheetjs-ready',()=>{
    const balance=numericValue(data.balance)+(visibleIn-visibleOut)-(allIn-allOut);
    return {incoming:formatCalculated(incoming),outgoing:formatCalculated(outgoing),balance:formatCalculated(balance)};
  }
+ // ابدأ من الرصيد النهائي الموقّع وارجع من آخر حركة للأولى؛ أثر الدخول والخروج معكوس حسب الإعداد المطلوب.
+ function runningBalances(data,rows,closingBalance){
+   const balances=new Map();
+   let running=numericValue(closingBalance);
+   for(let i=rows.length-1;i>=0;i--){
+     const row=rows[i];
+     balances.set(row,running);
+     const incoming=numericValue(data.inIndex>=0?row[data.inIndex]:'');
+     const outgoing=numericValue(data.outIndex>=0?row[data.outIndex]:'');
+     running=running-outgoing+incoming;
+   }
+   return balances;
+ }
  function putText(id,value){$(id).textContent=txt(value)||'—';}
  function render(data){
    currentData=data;
@@ -397,6 +411,7 @@ window.addEventListener('sheetjs-ready',()=>{
    $('fromDate').disabled=data.dateIndex<0;$('toDate').disabled=data.dateIndex<0;
    $('filtersPanel').hidden=false;
    const visibleRows=filteredRows(data),viewTotals=totalsFor(data,visibleRows);
+   const balanceAfterByRow=runningBalances(data,visibleRows,viewTotals.balance);
    data.viewBalance=viewTotals.balance;
    const invalidRange=$('fromDate').value&&$('toDate').value&&$('fromDate').value>$('toDate').value;
    $('filterResult').textContent=invalidRange?'تاريخ «من» لازم يكون قبل تاريخ «إلى» أو يساويه.':`الحركات المعروضة: ${visibleRows.length} من أصل ${data.rows.length}.`;
@@ -416,6 +431,9 @@ window.addEventListener('sheetjs-ready',()=>{
      else th.textContent=h;
      head.appendChild(th);
    });
+   const balanceHead=document.createElement('th');
+   balanceHead.textContent='الرصيد بعد العملية';
+   head.appendChild(balanceHead);
    const body=$('transactionsBody');body.replaceChildren();
    visibleRows.forEach(row=>{
      const tr=document.createElement('tr');
@@ -426,7 +444,13 @@ window.addEventListener('sheetjs-ready',()=>{
        if(i===data.outIndex&&value.trim())td.classList.add('outflow-cell','amount-cell');
        if(i===0||i===2||i===data.inIndex||i===data.outIndex)td.classList.add('num');
        tr.appendChild(td);
-     });body.appendChild(tr);
+     });
+     const balanceCell=document.createElement('td');
+     const balanceAfter=balanceAfterByRow.get(row)??0;
+     balanceCell.textContent=withCurrency(formatCalculated(balanceAfter));
+     balanceCell.classList.add('num','balance-after-cell');
+     tr.appendChild(balanceCell);
+     body.appendChild(tr);
    });
    report.classList.add('visible');
    setDirection(document.querySelector('input[name="direction"]:checked')?.value||'');
@@ -469,7 +493,7 @@ window.addEventListener('sheetjs-ready',()=>{
      notice.className='notice error';notice.textContent=err&&err.message?err.message:'تعذر قراءة الملف. تأكد أنه ملف Excel سليم.';
    }
  });
- document.querySelectorAll('input[name="direction"]').forEach(r=>r.addEventListener('change',e=>setDirection(e.target.value)));
+ document.querySelectorAll('input[name="direction"]').forEach(r=>r.addEventListener('change',e=>{if(currentData)render(currentData);else setDirection(e.target.value);}));
  document.querySelectorAll('input[name="currency"]').forEach(r=>r.addEventListener('change',()=>{if(currentData)render(currentData);}));
  ['fromDate','toDate','excludeCodes'].forEach(id=>$(id).addEventListener('input',()=>{if(currentData)render(currentData);}));
  $('resetFilters').addEventListener('click',()=>{ $('fromDate').value='';$('toDate').value='';$('excludeCodes').value='';if(currentData)render(currentData); });
