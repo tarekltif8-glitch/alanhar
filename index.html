@@ -386,8 +386,8 @@ window.addEventListener('sheetjs-ready',()=>{
    rows.forEach(row=>{visibleIn+=numericValue(data.inIndex>=0?row[data.inIndex]:'');visibleOut+=numericValue(data.outIndex>=0?row[data.outIndex]:'');});
    const incoming=numericValue(data.incoming)+visibleIn-allIn;
    const outgoing=numericValue(data.outgoing)+visibleOut-allOut;
-   const balance=numericValue(data.balance)+(visibleIn-visibleOut)-(allIn-allOut);
-   return {incoming:formatCalculated(incoming),outgoing:formatCalculated(outgoing),balance:formatCalculated(balance)};
+   // الفلاتر تغيّر إجمالي الحركات المعروضة فقط؛ الرصيد النهائي يبقى رصيد الملف كاملًا.
+   return {incoming:formatCalculated(incoming),outgoing:formatCalculated(outgoing),balance:data.balance};
  }
  // ابدأ من الرصيد النهائي الموقّع وارجع من آخر حركة للأولى؛ أثر الدخول والخروج معكوس حسب الإعداد المطلوب.
  function runningBalances(data,rows,closingBalance){
@@ -412,7 +412,7 @@ window.addEventListener('sheetjs-ready',()=>{
    $('fromDate').disabled=data.dateIndex<0;$('toDate').disabled=data.dateIndex<0;
    $('filtersPanel').hidden=false;
    const visibleRows=filteredRows(data),viewTotals=totalsFor(data,visibleRows);
-   const balanceAfterByRow=runningBalances(data,visibleRows,viewTotals.balance);
+   const balanceAfterByRow=runningBalances(data,data.rows,data.balance);
    data.viewBalance=viewTotals.balance;
    const invalidRange=$('fromDate').value&&$('toDate').value&&$('fromDate').value>$('toDate').value;
    $('filterResult').textContent=invalidRange?'تاريخ «من» لازم يكون قبل تاريخ «إلى» أو يساويه.':`الحركات المعروضة: ${visibleRows.length} من أصل ${data.rows.length}.`;
